@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.email_account import EmailAccount
 from app.models.email_message import EmailMessage
 from app.services.email_account import get_gmail_creds
+from app.services.email_processing import process_email_msg
 from app.utils.db import _commit
 
 
@@ -175,3 +176,45 @@ def save_gmail_message(
     _commit(db)
 
     return email_message
+
+
+
+def sync_gmail_messages(
+        db: Session,
+        account: EmailAccount,
+        max_results: int = 100
+) -> int:
+
+    # get list of new email message ids
+    response = list_gmail_messages(
+        db=db,
+        account=account,
+        max_results=max_results
+    )
+
+    processed = 0
+
+    # for each message id, get message, extract info, then process if not none
+    for message in response.get("messages", []):
+        gmail_message = get_gmail_message(
+            db,
+            account,
+            message["id"]
+        )
+
+        message_data = extract_gmail_body(gmail_message)
+
+        email_message = save_gmail_message(
+            db,
+            account,
+            message_data
+        )
+
+        if email_message is None:
+            continue
+
+        process_email_msg(db, email_message.id)
+        processed += 1
+
+
+    return processed
