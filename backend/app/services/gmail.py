@@ -1,3 +1,6 @@
+import base64
+from datetime import datetime, timezone
+
 from googleapiclient.discovery import build
 from sqlalchemy.orm import Session
 
@@ -45,6 +48,9 @@ def list_gmail_messages(
 
     return response
 
+
+# Uses the a message id derived from a list to get the full message context
+
 def get_gmail_message(
         db: Session,
         account: EmailAccount,
@@ -62,3 +68,70 @@ def get_gmail_message(
         )
         .execute()
     )
+
+
+def decode_gmail_body(data: str) -> str:
+    # helper function to help decode each part of the body
+    padding = "=" * (-len(data) % 4)
+    decoded = base64.urlsafe_b64decode(data + padding)
+
+    return decoded.decode("utf-8", errors="replace")
+
+def rec_extract_body(part: dict) -> tuple[list[str], list[str]]:
+    # recursively extracts the body by traveling through all parts depth-first
+    plain_text = []
+    html_text = []
+
+    mime_type = part.get("mimeType")
+    body_data = part.get("body", {}).get("data")
+
+    if mime_type == "text/plain" and body_data:
+        plain_text.append(decode_gmail_body(body_data))
+    
+    elif mime_type == "text/html" and body_data:
+        html_text.append(decode_gmail_body(body_data))
+
+    for child in part.get("parts", []):
+        child_plain, child_html = rec_extract_body(child)
+        plain_text.extend(child_plain)
+        html_text.extend(child_html)
+
+    return plain_text, html_text
+
+def extract_gmail_body(message: dict):
+    # extracts headers, payload, header_map, and starts the body recursion
+    payload = message.get("payload", {})
+    
+    headers = {
+        header["name"].lower(): header["value"]
+        for header in payload.get("headers", [])
+    }
+
+    plain_text, html_text = rec_extract_body(payload)
+
+    if plain_text:
+        message_body = "\n".join(plain_text)
+        is_html = False
+    elif html_text:
+        message_body = "\n".join(html_text)
+        is_html = True
+    else:
+        message_body = None
+        is_html = False
+
+    received= datetime.fromtimestamp(
+        int(message["internalDate"]) / 1000,
+        tz=timezone.utc
+    )
+    
+    return {
+        "provider_message_id": message["id"],
+        "message_id": headers.get("message-id"),
+        "sender": headers.get("from"),
+        "recipient": headers.get("to"),
+        "subject": headers.get("subject"),
+        "received": received,
+        "message_body": message_body,
+        "is_html": is_html
+    }
+
