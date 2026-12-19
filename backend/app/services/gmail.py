@@ -5,7 +5,9 @@ from googleapiclient.discovery import build
 from sqlalchemy.orm import Session
 
 from app.models.email_account import EmailAccount
+from app.models.email_message import EmailMessage
 from app.services.email_account import get_gmail_creds
+from app.utils.db import _commit
 
 
 
@@ -135,3 +137,41 @@ def extract_gmail_body(message: dict):
         "is_html": is_html
     }
 
+
+# saving gmail data to email messages
+def save_gmail_message(
+        db: Session, 
+        account: EmailAccount,
+        message_data: dict
+) -> EmailMessage | None:
+    # check for existing email account with duplicate message id
+    exists = (
+        db.query(EmailMessage)
+        .filter(
+            EmailMessage.email_account_id == account.id,
+            EmailMessage.provider_message_id == message_data["provider_message_id"]
+        )
+        .first()
+    )
+
+    if exists:
+        return None
+    
+    # create email message
+
+    email_message = EmailMessage(
+        email_account_id=account.id,
+        provider_message_id=message_data["provider_message_id"],
+        message_id=message_data["message_id"],
+        sender=message_data["sender"],
+        recipient=message_data["recipient"],
+        subject=message_data["subject"],
+        message_body=message_data["message_body"],
+        received=message_data["received"]
+    )
+
+    # commit to db
+    db.add(email_message)
+    _commit(db)
+
+    return email_message
