@@ -1,4 +1,10 @@
+# FOR TESTING
+import os
+os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
+# FOR TESTING
+
 import secrets
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -10,7 +16,7 @@ from app.config import settings
 from app.dependencies import get_db
 from app.services import email_account
 
-
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/auth/gmail",
@@ -59,6 +65,11 @@ def connect_gmail():
         prompt="consent"
     )
 
+    code_verifier = flow.code_verifier
+
+    if not code_verifier:
+        raise RuntimeError("OAuth code verifier was not generated")
+
     response = RedirectResponse(authorization_url)
 
     response.set_cookie(
@@ -66,6 +77,16 @@ def connect_gmail():
         value=state,
         httponly=True,
         secure=False, # IMPORTANT!!!!! CHANGE TO TRUE ONCE RUNNING ON HTTPS!!!!!
+        samesite="lax",
+        max_age=600,
+        path="/auth/gmail"
+    )
+
+    response.set_cookie(
+        key="gmail_code_verifier",
+        value=code_verifier,
+        httponly=True,
+        secure=False,
         samesite="lax",
         max_age=600,
         path="/auth/gmail"
@@ -83,6 +104,7 @@ def gmail_callback(
     db: Session = Depends(get_db)
 ):
     expected_state = request.cookies.get("gmail_oauth_state")
+    code_verifier = request.cookies.get("gmail_code_verifier")
 
     if (
         not expected_state
@@ -103,6 +125,7 @@ def gmail_callback(
     # implement clear state cookie at a later date???
 
     flow = create_gmail_flow(expected_state)
+    flow.code_verifier = code_verifier
 
     try:
         flow.fetch_token(authorization_response=str(request.url))
@@ -115,10 +138,11 @@ def gmail_callback(
             cache_discovery=False
         )
 
-        profile = gmail.users().getProfile(userID="me").execute()
+        profile = gmail.users().getProfile(userId="me").execute()
         email_address = profile["emailAddress"]
 
     except Exception:
+        logger.exception("Gmail OAuth callback failed")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unable to complete Gmail authorization"
@@ -138,6 +162,11 @@ def gmail_callback(
 
     response.delete_cookie(
         key="gmail_oauth_state",
+        path="/auth/gmail"
+    )
+
+    response.delete_cookie(
+        key="gmail_code_verifier",
         path="/auth/gmail"
     )
 

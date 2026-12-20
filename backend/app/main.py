@@ -5,7 +5,9 @@ from app.api.routes import (
     applications,
     health,
     email_messages,
-    proposed_updates
+    proposed_updates,
+    gmail_auth,
+    gmail
 )
 
 app = FastAPI(
@@ -18,3 +20,5 @@ app.include_router(health.router)
 app.include_router(applications.router)
 app.include_router(email_messages.router)
 app.include_router(proposed_updates.router)
+app.include_router(gmail_auth.router)
+app.include_router(gmail.router)
