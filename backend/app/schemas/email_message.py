@@ -11,7 +11,7 @@ EmailProcessState = Literal[
 ]
 
 class EmailMessageCreate(BaseModel):
-    forwarding_address_id: UUID
+    forwarding_address_id: UUID | None = None
     provider_message_id: str | None = None
     message_id: str | None = None
     sender: str = Field(max_length=255)

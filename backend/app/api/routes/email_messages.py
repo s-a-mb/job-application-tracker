@@ -1,15 +1,18 @@
 from uuid import UUID
+from datetime import datetime
 
-from fastapi import APIRouter, Depends, status, Query
+from fastapi import APIRouter, Depends, status, Query, HTTPException
 from sqlalchemy.orm import Session
 
 from app.dependencies import get_db
 from app.schemas.email_message import (
     EmailMessageCreate,
     EmailMessageRead,
-    EmailMessageUpdate
+    EmailMessageUpdate,
+    EmailProcessState
 )
 from app.services import email_message
+from app.services.email_processing import process_email_msg
 
 from app.utils.http import raise_not_found
 
@@ -38,9 +41,30 @@ def create_email_msg(
 def get_email_msgs(
     db: Session = Depends(get_db),
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=100, ge=1, le=100)
+    limit: int = Query(default=100, ge=1, le=100),
+    process_state: EmailProcessState | None = Query(default=None),
+    search: str | None = Query(default=None),
+    after: datetime | None = Query(default=None),
+    before: datetime | None = Query(default=None),
+
 ):
-    return email_message.get_email_msgs(db, skip, limit)
+    
+    if after and before and after > before:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid date format, after cannot be later than before"
+        )
+    
+    return email_message.get_email_msgs(
+        db,
+        skip,
+        limit,
+        process_state,
+        search,
+        after,
+        before
+    )
+
 
 
 @router.get(
@@ -57,6 +81,29 @@ def get_email_msg(
         raise_not_found("Email message not found")
 
     return email
+
+
+
+@router.post(
+    "/{email_msg_id}/process",
+    response_model=EmailMessageRead
+)
+def process_email(
+    email_msg_id: UUID,
+    db: Session = Depends(get_db),
+    force: bool = Query(default=False)
+):
+    email = process_email_msg(
+        db=db,
+        email_msg_id=email_msg_id,
+        force=force
+    ) 
+
+    if email is None:
+        raise_not_found("Email message not found")
+
+    return email
+
 
 
 @router.patch(
@@ -84,7 +131,7 @@ def update_email_msg(
     "/{email_msg_id}",
     status_code=status.HTTP_204_NO_CONTENT
 )
-def delete_application(
+def delete_email_msg(
     email_msg_id: UUID,
     db: Session = Depends(get_db)
 ):

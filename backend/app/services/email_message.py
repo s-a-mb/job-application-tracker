@@ -1,6 +1,7 @@
 from uuid import UUID
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 
 from collections.abc import Sequence
@@ -28,10 +29,40 @@ def create_email_msg(
 def get_email_msgs(
         db: Session,
         skip: int = 0,
-        limit: int = 100
+        limit: int = 100,
+        process_state: str | None = None,
+        search: str | None = None,
+        after: datetime | None = None,
+        before: datetime | None = None
 ) -> Sequence[EmailMessage]:
+    statement = select(EmailMessage)
+
+    if process_state is not None:
+        statement = statement.where(
+            EmailMessage.process_state == process_state
+        )
+
+    if search is not None:
+        pattern = f"%{search}%"
+        statement = statement.where(
+            or_(
+                EmailMessage.sender.ilike(pattern),
+                EmailMessage.subject.ilike(pattern)
+            )
+        )
+
+    if before is not None:
+        statement = statement.where(    
+            EmailMessage.received <= before 
+        ) 
+
+    if after is not None:
+        statement = statement.where(    
+            EmailMessage.received >= after 
+        )  
+    
     statement = (
-        select(EmailMessage)
+        statement
         .order_by(EmailMessage.received.desc())
         .offset(skip)
         .limit(limit)
