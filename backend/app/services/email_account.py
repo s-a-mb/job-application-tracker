@@ -115,8 +115,8 @@ def disconnect_email_account(
     )
 
     response = requests.post(
-        "https:oauth2.googleapis.com/revoke",
-        data={"token": token}
+        "https://oauth2.googleapis.com/revoke",
+        data={"token": token},
         timeout=10
     )
     response.raise_for_status()
