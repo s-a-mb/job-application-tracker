@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import requests
 
 from sqlalchemy.orm import Session
 from google.auth.transport.requests import Request as GoogleAuthRequest
@@ -107,6 +108,19 @@ def disconnect_email_account(
     db: Session,
     account: EmailAccount
 ) -> EmailAccount:
+    token = (
+        decrypt_token(account.refresh_token_ENCR)
+        if account.refresh_token_ENCR
+        else decrypt_token(account.access_token_ENCR)
+    )
+
+    response = requests.post(
+        "https:oauth2.googleapis.com/revoke",
+        data={"token": token}
+        timeout=10
+    )
+    response.raise_for_status()
+
     account.status = "disconnected"
 
     _commit(db)

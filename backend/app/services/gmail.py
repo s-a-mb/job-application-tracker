@@ -183,6 +183,7 @@ def sync_gmail_messages(
 ) -> int:
 
     # get list of new email message ids
+    # page token can be added at a later date
     response = list_gmail_messages(
         db=db,
         account=account,
