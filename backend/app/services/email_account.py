@@ -101,3 +101,15 @@ def get_gmail_creds(
     )
 
     return creds
+
+
+def disconnect_email_account(
+    db: Session,
+    account: EmailAccount
+) -> EmailAccount:
+    account.status = "disconnected"
+
+    _commit(db)
+    db.refresh(account)
+
+    return account
