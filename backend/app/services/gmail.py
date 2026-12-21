@@ -9,6 +9,7 @@ from app.models.email_message import EmailMessage
 from app.services.email_account import get_gmail_creds
 from app.services.email_processing import process_email_msg
 from app.utils.db import _commit
+from app.utils.email import extract_text
 
 
 
@@ -39,7 +40,7 @@ def list_gmail_messages(
     service = get_email_service(db, account)
 
     response = (
-        service().users
+        service.users()
         .messages()
         .list(
             userId="me",
@@ -114,13 +115,10 @@ def extract_gmail_body(message: dict):
 
     if plain_text:
         message_body = "\n".join(plain_text)
-        is_html = False
     elif html_text:
-        message_body = "\n".join(html_text)
-        is_html = True
+        message_body = extract_text("\n".join(html_text))
     else:
         message_body = None
-        is_html = False
 
     received= datetime.fromtimestamp(
         int(message["internalDate"]) / 1000,
@@ -135,7 +133,6 @@ def extract_gmail_body(message: dict):
         "subject": headers.get("subject"),
         "received": received,
         "message_body": message_body,
-        "is_html": is_html
     }
 
 
