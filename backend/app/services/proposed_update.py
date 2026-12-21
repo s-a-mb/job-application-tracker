@@ -83,11 +83,11 @@ def create_proposal(
     if proposal is None:
         proposal = ProposedUpdate(
             email_message_id=email.id,
-            job_application_id=application.id,
             event_type=mapping["event_type"],
         )
         db.add(proposal)
 
+    proposal.job_application_id = application.id
     proposal.title=mapping["title"]
     proposal.proposed_status=mapping["proposed_status"]
 

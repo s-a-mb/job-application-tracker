@@ -49,14 +49,20 @@ def create_email_processing(
 
 def process_email_msg(
         db: Session,
-        email_msg_id: UUID
+        email_msg_id: UUID,
+        force: bool = False
 ) -> EmailMessage | None:
     try:
+        allowed_states = ["pending", "failed"]
+
+        if force:
+            allowed_states.append("processed")
+
         statement = (
             update(EmailMessage)
             .where(
                 EmailMessage.id == email_msg_id,
-                EmailMessage.process_state.in_(["pending", "failed"])
+                EmailMessage.process_state.in_(allowed_states)
             )
             .values(process_state="processing")
             .returning(EmailMessage.id)
