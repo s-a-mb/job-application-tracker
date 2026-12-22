@@ -9,6 +9,7 @@ from app.schemas.email_message import (
     EmailMessageCreate,
     EmailMessageRead,
     EmailMessageUpdate,
+    EmailMessageList,
     EmailProcessState
 )
 from app.services import email_message
@@ -36,7 +37,7 @@ def create_email_msg(
 
 @router.get(
     "",
-    response_model=list[EmailMessageRead]
+    response_model=EmailMessageList
 )
 def get_email_msgs(
     db: Session = Depends(get_db),
@@ -55,7 +56,7 @@ def get_email_msgs(
             detail="Invalid date format, after cannot be later than before"
         )
     
-    return email_message.get_email_msgs(
+    emails, total = email_message.get_email_msgs(
         db,
         skip,
         limit,
@@ -64,6 +65,11 @@ def get_email_msgs(
         after,
         before
     )
+
+    return {
+        "items": emails,
+        "total": total
+    }
 
 
 

@@ -29,3 +29,7 @@ class EmailMessageRead(EmailMessageCreate):
 
 class EmailMessageUpdate(BaseModel):
     process_state: EmailProcessState
+
+class EmailMessageList(BaseModel):
+    items: list[EmailMessageRead]
+    total: int

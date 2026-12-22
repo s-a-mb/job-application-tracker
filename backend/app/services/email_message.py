@@ -1,7 +1,7 @@
 from uuid import UUID
 from datetime import datetime
 
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, func
 from sqlalchemy.orm import Session
 
 from collections.abc import Sequence
@@ -34,7 +34,7 @@ def get_email_msgs(
         search: str | None = None,
         after: datetime | None = None,
         before: datetime | None = None
-) -> Sequence[EmailMessage]:
+) -> tuple[Sequence[EmailMessage], int]:
     statement = select(EmailMessage)
 
     if process_state is not None:
@@ -59,7 +59,13 @@ def get_email_msgs(
     if after is not None:
         statement = statement.where(    
             EmailMessage.received >= after 
-        )  
+        )
+
+    total = int(
+        db.scalar(
+            select(func.count()).select_from(statement.subquery())
+        ) or 0
+    )
     
     statement = (
         statement
@@ -68,7 +74,7 @@ def get_email_msgs(
         .limit(limit)
     )
 
-    return db.scalars(statement).all()
+    return db.scalars(statement).all(), total
 
 def get_email_msg(
         db: Session,
