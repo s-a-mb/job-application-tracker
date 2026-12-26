@@ -68,7 +68,8 @@ def get_email_msgs(
 
     return {
         "items": emails,
-        "total": total
+        "total": total,
+        "has_more": skip + len(emails) < total
     }
 
 

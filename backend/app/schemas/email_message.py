@@ -33,3 +33,4 @@ class EmailMessageUpdate(BaseModel):
 class EmailMessageList(BaseModel):
     items: list[EmailMessageRead]
     total: int
+    has_more: bool # used to determine whether email service can pull more emails via pagination
